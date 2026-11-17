@@ -22,10 +22,12 @@ from django.views.generic.list import ListView
 from django.views.generic.detail import DetailView
 from django.views.generic.edit import CreateView
 from django.urls import reverse_lazy
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic.edit import UpdateView
 from django.core.exceptions import PermissionDenied
 from django.views.generic.edit import DeleteView
+from django.views.generic import FormView
+
 
 
 
@@ -33,10 +35,8 @@ from django.views.generic.edit import DeleteView
 
 
 # Главная страница
-def home(request):
+class HomePageView(TemplateView):
     template_name = 'booking_manager/home.html'
-    return render(request, template_name=template_name)
-
 
 
 # Услуги
@@ -72,14 +72,14 @@ class BookingServicesListView(ListView):
 
 
 
-
 # Специалисты
-def specialists(request):
+class SpecialistsPageView(ListView):
+    model = Barber
     template_name = 'booking_manager/specialists.html'
-    context = {
-        'specialists': Barber.objects.select_related('user').prefetch_related('comments__client__user').all()
-    }
-    return render(request, template_name=template_name, context=context)
+    context_object_name = 'specialists'
+
+    def get_queryset(self):
+        return Barber.objects.select_related('user').prefetch_related('comments__client__user').all()
 
 
 
@@ -124,101 +124,120 @@ class CommentDeleteView(LoginRequiredMixin, DeleteView):
 
 
 # Бронирования
-def bookings(request):
+class BookingsListPage(ListView):
+    model = Booking
     template_name = 'booking_manager/bookings.html'
-    context = {
-        "bookings": Booking.objects.all_optimize().get_upcoming()
-    }
-    return render(request, template_name=template_name, context=context)
+    context_object_name = 'bookings'
+
+    def get_queryset(self):
+        return Booking.objects.all_optimize().get_upcoming()
+
 
 
 
 # Создание нового бронирования
-@login_required
-def new_booking(request):
+class BookingCreateView(LoginRequiredMixin, CreateView):
+    model = Booking
+    form_class = BookingForm
     template_name = 'booking_manager/new_booking.html'
-    if request.method == "POST":
-        form = BookingForm(request.POST)
-        if form.is_valid():
+    success_url = reverse_lazy("bookings")
 
-            if hasattr(request.user, 'client'):
-                booking = form.save(commit=False)
-                booking.client = request.user.client
+    def form_valid(self, form):
+        if hasattr(self.request.user, 'client'):
+            booking = form.save(commit=False)
+            booking.client = self.request.user.client
 
-                try:
-                    create_booking_transaction(
-                        booking=booking,
-                        barber=form.cleaned_data['barber'],
-                    )
-                    return HttpResponseRedirect(reverse("bookings"))
-                except ValidationError as e:
-                    form.add_error(None, e)
+            try:
+                create_booking_transaction(
+                    booking=booking,
+                    barber=form.cleaned_data['barber'],
+                )
+                self.object = booking
+                return HttpResponseRedirect(self.get_success_url())
+            except ValidationError as e:
+                form.add_error(None, e)
+                return self.form_invalid(form)
 
-            else:
-                form.add_error(None, 'You do not have a client profile. You cannot book a specialist.')
+        else:
+            form.add_error(None, 'You do not have a client profile. You cannot book a specialist.')
+            return self.form_invalid(form)
 
-    else:
-        form = BookingForm()
-    context = {"form": form}
 
-    return render(request, template_name=template_name, context=context)
+
+
+# Страница с детальной информацией о барбере
+class BarberDetailView(DetailView):
+    template_name = 'booking_manager/barber_detail_view.html'
+    model = Barber
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        barber = self.get_object()
+        context["comments"] =  Comment.objects.filter(barber=barber).order_by('-created_at')[:5]
+        return context
 
 
 
 
 # Подробности бронирования, добавление товаров, смена барбера
-@login_required
-def detail_view(request, booking_id):
+class BookingDetailPageView(LoginRequiredMixin, DetailView):
+    model = Booking
     template_name = 'booking_manager/detail_view.html'
-    booking_item = get_object_or_404(Booking.objects.all_optimize(),id=booking_id)
+    context_object_name = 'booking'
+    pk_url_kwarg = 'booking_id'
 
-    product_form = ProductBookingForm()
-    barber_form = BarberForm(initial={'barber': booking_item.barber})
 
-    # Отрабатывает форма для добавления товаров
-    if request.method == "POST":
+    def get_queryset(self):
+        return Booking.objects.all_optimize()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if 'form' not in context:
+            context['form'] = ProductBookingForm()
+        if 'barber_form' not in context:
+            context['barber_form'] = BarberForm(initial={'barber': self.object.barber})
+        return context
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        product_form = ProductBookingForm()
+        barber_form = BarberForm(initial={'barber': self.object.barber})
+
         if "add_product" in request.POST:
             product_form = ProductBookingForm(request.POST)
             if product_form.is_valid():
-                if request.user.is_staff or booking_item.client == getattr(request.user, 'client', None):
-
+                if request.user.is_staff or self.object.client == getattr(request.user, 'client', None):
                     try:
                         create_product_booking_transaction(
-                            booking_item= booking_item,
+                            booking_item=self.object,
                             product=product_form.cleaned_data['product'],
                             quantity=product_form.cleaned_data['quantity']
                         )
 
-                        return HttpResponseRedirect(reverse("booking_detail", args=[booking_id]))
+                        return HttpResponseRedirect(reverse("booking_detail",  args=[self.object.id]))
                     except ValidationError as e:
                         product_form.add_error(None, e)
                 else:
                     product_form.add_error(None, "You do not have permission to modify this booking.")
 
-
-        # Отрабатывает форма для смены барбера
         elif "change_barber" in request.POST:
             barber_form = BarberForm(request.POST)
             if barber_form.is_valid():
-                if request.user.is_staff or booking_item.client == getattr(request.user, 'client', None):
-
+                if request.user.is_staff or self.object.client == getattr(request.user, 'client', None):
                     try:
                         change_barbers_transaction(
-                            booking_item=booking_item,
+                            booking_item=self.object,
                             new_barber=barber_form.cleaned_data['barber']
                         )
-                        return HttpResponseRedirect(reverse("booking_detail", args=[booking_id]))
+                        return HttpResponseRedirect(reverse("booking_detail", args=[self.object.id]))
                     except ValidationError as e:
                         barber_form.add_error(None, e)
-
                 else:
                     barber_form.add_error(None, "You do not have permission to change the barber for this booking.")
-    context = {
-        'booking': booking_item,
-        'form': product_form,
-        'barber_form': barber_form,
-    }
-    return render(request, template_name=template_name, context=context)
+
+
+        context = self.get_context_data(form=product_form, barber_form=barber_form)
+        return self.render_to_response(context)
 
 
 
@@ -277,123 +296,131 @@ class CommentCreateView(LoginRequiredMixin, CreateView):
 
 
 # Для персонала: добавление услуги
-@login_required
-def booking_service_form(request):
-    if not request.user.is_staff:
-        return HttpResponseRedirect(reverse('home'))
+class BookingServiceFormCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
+    model = BookingService
+    form_class = BookingServiceForm
     template_name = 'booking_manager/booking_service_form.html'
+    success_url = reverse_lazy("services")
 
-    if request.method == "POST":
-        form = BookingServiceForm(request.POST)
-        if form.is_valid():
-            form.save()
-            return HttpResponseRedirect(reverse("services"))
+    def test_func(self):
+        return self.request.user.is_staff
 
-    else:
-        form = BookingServiceForm()
-
-    context = {"form": form}
-    return render(request, template_name=template_name, context=context)
+    def handle_no_permission(self):
+        return HttpResponseRedirect(reverse('home'))
 
 
 
 
 # Отдельная страница для клиента с информацией по бронированиям, профиль клиента
-@login_required
-def client_profile(request):
-    if not (request.user.is_staff or hasattr(request.user, 'client')):
+class ClientProfilePageView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
+    template_name = 'booking_manager/client_profile.html'
+
+    def test_func(self):
+        return self.request.user.is_staff or hasattr(self.request.user, 'client')
+
+    def handle_no_permission(self):
         return HttpResponseRedirect(reverse('homepage'))
 
-    template_name = 'booking_manager/client_profile.html'
-    cache_key = ('active_client_profile_list' + str(request.user.id))
-    profile = cache.get(cache_key)
-    if hasattr(request.user, 'client'):
-        status = getattr(request.user.client, 'status', 'Active')
-        bookings_count = request.user.client.bookings.count()
-    else:
-        bookings_count = 0
-        status = 'Administrator'
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        cache_key = 'active_client_profile_list' + str(self.request.user.id)
+        profile = cache.get(cache_key)
 
-    if profile is None:
-        profile = {'client_name': request.user.first_name,
-                   'status':status,
-                   'bookings':bookings_count}
-        cache.set(cache_key, profile, 900)
-    context = {
-        'profile':profile
-        }
-    return render(request, template_name=template_name, context=context)
+        if profile is None:
+            if hasattr(self.request.user, 'client'):
+                status = getattr(self.request.user.client, 'status', 'Active')
+                bookings_count = self.request.user.client.bookings.count()
+            else:
+                bookings_count = 0
+                status = 'Administrator'
+
+            profile = {
+                'client_name': self.request.user.first_name,
+                'status': status,
+                'bookings': bookings_count,
+            }
+            cache.set(cache_key, profile, 900)
+
+        context['profile'] = profile
+        return context
+
 
 
 
 # Для персонала: перемещение остатков товара между барбершопами
-@login_required
-def stock(request):
-    if not request.user.is_staff:
-        return HttpResponseRedirect(reverse('homepage'))
+class StockFormView(LoginRequiredMixin, UserPassesTestMixin, FormView):
+    model = ProductStock
+    form_class = StockForm
     template_name = 'booking_manager/stock.html'
-    if request.method == "POST":
-        form = StockForm(request.POST)
-        if form.is_valid():
-            try:
-                move_product_transaction(
-                    product_id = form.cleaned_data['product_id'],
-                    barbershop_from=form.cleaned_data['barbershop_from'],
-                    barbershop_to=form.cleaned_data['barbershop_to'],
-                    quantity=form.cleaned_data['quantity']
-                )
+    success_url = reverse_lazy("stock_view")
 
-                return HttpResponseRedirect(reverse("stock_view"))
-            except ValidationError as e:
-                form.add_error(None, e)
+    def test_func(self):
+        return self.request.user.is_staff
 
-    else:
-        form = StockForm()
+    def handle_no_permission(self):
+        return HttpResponseRedirect(reverse('homepage'))
 
-    context = {"form": form}
-    return render(request, template_name=template_name, context=context)
+    def form_valid(self, form):
+        try:
+            move_product_transaction(
+                product_id=form.cleaned_data['product_id'],
+                barbershop_from=form.cleaned_data['barbershop_from'],
+                barbershop_to=form.cleaned_data['barbershop_to'],
+                quantity=form.cleaned_data['quantity']
+            )
+            return super().form_valid(form)
+        except ValidationError as e:
+            form.add_error(None, e)
+            return self.form_invalid(form)
+
 
 
 
 # Для персонала: список всех остатков
-@login_required
-def stock_view(request):
-    if not request.user.is_staff:
-        return HttpResponseRedirect(reverse('home'))
-
+class StockListsPageView(LoginRequiredMixin, UserPassesTestMixin, ListView):
+    model = ProductStock
     template_name = 'booking_manager/stock_view.html'
-    product_stock_queryset = ProductStock.objects.select_related('product', 'barbershop').all()
-    context = {
-        "productstock": product_stock_queryset
-    }
-    return render(request, template_name=template_name, context=context)
+    context_object_name = 'productstock'
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+    def handle_no_permission(self):
+        return HttpResponseRedirect(reverse('homepage'))
+
+    def get_queryset(self):
+        return ProductStock.objects.select_related('product', 'barbershop').all()
 
 
 
 # Статистика для персонала
-@login_required
-def statistics(request):
-    if not request.user.is_staff:
-        return HttpResponseRedirect(reverse('homepage'))
+class StockStatisticsPageView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
     template_name = 'booking_manager/statistics.html'
-    cache_key = 'statistics_list'
-    stat = cache.get(cache_key)
-    start_of_month = timezone.now().replace(day=1, hour=0, minute=0, second=0)
 
-    if stat is None:
-        bookings = Booking.objects.filter(created_at__gte=start_of_month).count()
-        revenue = BookingService.objects.aggregate(total_revenue=Sum(F('price'), filter=Q(bookings__created_at__gte=start_of_month)))['total_revenue'] or 0
-        rating_data = Barber.objects.filter(bookings__created_at__gte=start_of_month).aggregate(rat=Avg('rating'))['rat']
-        rating = round(rating_data or 0, 2)
-        stat = {"bookings": bookings,
-                'revenue': revenue,
-                'rating': rating}
-        cache.set(cache_key, stat, 600)
+    def test_func(self):
+        return self.request.user.is_staff
 
-    context = {
-        'stat': stat
-    }
-    return render(request, template_name=template_name, context=context)
+    def handle_no_permission(self):
+        return HttpResponseRedirect(reverse('homepage'))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        cache_key = 'statistics_list'
+        stat = cache.get(cache_key)
+        start_of_month = timezone.now().replace(day=1, hour=0, minute=0, second=0)
+
+        if stat is None:
+            bookings = Booking.objects.filter(created_at__gte=start_of_month).count()
+            revenue = BookingService.objects.aggregate(total_revenue=Sum(F('price'), filter=Q(bookings__created_at__gte=start_of_month)))['total_revenue'] or 0
+            rating_data = Barber.objects.filter(bookings__created_at__gte=start_of_month).aggregate(rat=Avg('rating'))['rat']
+            rating = round(rating_data or 0, 2)
+            stat = {"bookings": bookings,
+                    'revenue': revenue,
+                    'rating': rating}
+            cache.set(cache_key, stat, 600)
+
+        context['stat'] = stat
+        return context
 
 
 # Страница "О нас"
@@ -421,8 +448,58 @@ class RulesPageView(TemplateView):
 
 
 
-
-
+# @login_required
+# def detail_view(request, booking_id):
+#     template_name = 'booking_manager/detail_view.html'
+#     booking_item = get_object_or_404(Booking.objects.all_optimize(),id=booking_id)
+#
+#     product_form = ProductBookingForm()
+#     barber_form = BarberForm(initial={'barber': booking_item.barber})
+#
+#     # Отрабатывает форма для добавления товаров
+#     if request.method == "POST":
+#         if "add_product" in request.POST:
+#             product_form = ProductBookingForm(request.POST)
+#             if product_form.is_valid():
+#                 if request.user.is_staff or booking_item.client == getattr(request.user, 'client', None):
+#
+#                     try:
+#                         create_product_booking_transaction(
+#                             booking_item= booking_item,
+#                             product=product_form.cleaned_data['product'],
+#                             quantity=product_form.cleaned_data['quantity']
+#                         )
+#
+#                         return HttpResponseRedirect(reverse("booking_detail", args=[booking_id]))
+#                     except ValidationError as e:
+#                         product_form.add_error(None, e)
+#                 else:
+#                     product_form.add_error(None, "You do not have permission to modify this booking.")
+#
+#
+#         # Отрабатывает форма для смены барбера
+#         elif "change_barber" in request.POST:
+#             barber_form = BarberForm(request.POST)
+#             if barber_form.is_valid():
+#                 if request.user.is_staff or booking_item.client == getattr(request.user, 'client', None):
+#
+#                     try:
+#                         change_barbers_transaction(
+#                             booking_item=booking_item,
+#                             new_barber=barber_form.cleaned_data['barber']
+#                         )
+#                         return HttpResponseRedirect(reverse("booking_detail", args=[booking_id]))
+#                     except ValidationError as e:
+#                         barber_form.add_error(None, e)
+#
+#                 else:
+#                     barber_form.add_error(None, "You do not have permission to change the barber for this booking.")
+#     context = {
+#         'booking': booking_item,
+#         'form': product_form,
+#         'barber_form': barber_form,
+#     }
+#     return render(request, template_name=template_name, context=context)
 
 
 
