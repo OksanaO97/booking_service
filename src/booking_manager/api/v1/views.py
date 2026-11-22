@@ -1,21 +1,15 @@
-from rest_framework.decorators import api_view, renderer_classes, parser_classes
+from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from rest_framework.renderers import JSONRenderer
-from booking_manager.models import Booking, BookingService, Product, Comment, Barbershop, ProductBooking
+from booking_manager.models import Booking, BookingService, Product, Comment
 from .serializers import BarberSerializer, ClientSerializer, BookingSerializer, BookingServiceSerializer, ProductSerializer, CommentSerializer
-from rest_framework.parsers import JSONParser, FormParser
 from rest_framework.views import APIView
 from account.models import Barber, Client
 from rest_framework import status
 from django.http import Http404
-from rest_framework.generics import ListAPIView
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from .permissions import CommentPermission
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.authentication import BaseAuthentication
-import time
-from django.core.cache import caches
+
 
 
 
@@ -180,26 +174,6 @@ class  CommentDetailView(RetrieveUpdateDestroyAPIView):
 
 
 
-redis_cache = caches['redis']
-class JWTLogoutView(APIView):
-
-    def post(self, request):
-        if not request.auth or not hasattr(request.auth, 'get'):
-           return Response(
-               {"detail": "Действующий JWT-токен не передан."},
-                status=status.HTTP_400_BAD_REQUEST,
-           )
-        jti = request.auth.get('jti')
-        exp = request.auth.get('exp')
-
-        remaining_time = max(int(exp - time.time()), 1)
-
-        redis_cache.set(f'blacklist_{jti}', '1', timeout=remaining_time)
-
-        return Response(
-            {"detail": "Токен успешно добавлен в Black List в Redis"},
-            status=status.HTTP_200_OK,
-        )
 
 
 

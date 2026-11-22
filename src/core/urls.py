@@ -19,11 +19,7 @@ from django.urls import path, include
 from debug_toolbar.toolbar import debug_toolbar_urls
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.authtoken.views import obtain_auth_token
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
-    TokenVerifyView,
-)
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -32,9 +28,5 @@ urlpatterns = [
                   path('api/schema/swagger-ui/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
 
     path('api-token-auth/', obtain_auth_token, name='api_token_auth'),
-    path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path(
-        'api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'
-    ),
-    path('api/token/verify/', TokenVerifyView.as_view(), name='token_verify'),
+    path('api/v1/auth/', include('account.api.v1.urls')),
 ] + debug_toolbar_urls()

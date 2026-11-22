@@ -202,7 +202,7 @@ REST_FRAMEWORK = {
 
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
-        'booking_manager.api.v1.permissions.IsNotBlacklisted',
+        'account.api.v1.permissions.IsNotBlacklisted',
     ],
 
     'DEFAULT_PARSER_CLASSES': [
