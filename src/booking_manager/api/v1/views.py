@@ -12,6 +12,11 @@ from rest_framework.generics import ListAPIView
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from .permissions import CommentPermission
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.authentication import BaseAuthentication
+import time
+from django.core.cache import caches
+
 
 
 
@@ -113,6 +118,7 @@ class ClientDetailView(APIView):
 
 
 class BookingViewList(ListCreateAPIView):
+    # permission_classes = [IsAuthenticated]
     serializer_class = BookingSerializer
 
     def get_queryset(self):
@@ -131,6 +137,8 @@ class BookingViewList(ListCreateAPIView):
         return queryset
 
 class BookingDetailView(RetrieveUpdateDestroyAPIView):
+    # permission_classes = [IsAuthenticated]
+    # authentication_classes = [BaseAuthentication]
     queryset = Booking.objects.all()
     serializer_class = BookingSerializer
 
@@ -143,7 +151,6 @@ class BookingServiceViewList(ListCreateAPIView):
 class  BookingServiceDetailView(RetrieveUpdateDestroyAPIView):
     queryset = BookingService.objects.all()
     serializer_class = BookingServiceSerializer
-
 
 
 class ProductViewList(ListCreateAPIView):
@@ -173,6 +180,26 @@ class  CommentDetailView(RetrieveUpdateDestroyAPIView):
 
 
 
+redis_cache = caches['redis']
+class JWTLogoutView(APIView):
+
+    def post(self, request):
+        if not request.auth or not hasattr(request.auth, 'get'):
+           return Response(
+               {"detail": "Действующий JWT-токен не передан."},
+                status=status.HTTP_400_BAD_REQUEST,
+           )
+        jti = request.auth.get('jti')
+        exp = request.auth.get('exp')
+
+        remaining_time = max(int(exp - time.time()), 1)
+
+        redis_cache.set(f'blacklist_{jti}', '1', timeout=remaining_time)
+
+        return Response(
+            {"detail": "Токен успешно добавлен в Black List в Redis"},
+            status=status.HTTP_200_OK,
+        )
 
 
 

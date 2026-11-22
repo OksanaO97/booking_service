@@ -1,6 +1,5 @@
-from django.shortcuts import render, get_object_or_404, HttpResponseRedirect, reverse, HttpResponse
+from django.shortcuts import HttpResponseRedirect, reverse
 from django.core.exceptions import ValidationError
-from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 # модели
 from booking_manager.models import Booking, BookingService, Comment, ProductStock
@@ -27,6 +26,7 @@ from django.views.generic.edit import UpdateView
 from django.core.exceptions import PermissionDenied
 from django.views.generic.edit import DeleteView
 from django.views.generic import FormView
+from django.contrib.auth.mixins import PermissionRequiredMixin
 
 
 
@@ -72,6 +72,7 @@ class BookingServicesListView(ListView):
 
 
 
+
 # Специалисты
 class SpecialistsPageView(ListView):
     model = Barber
@@ -80,20 +81,6 @@ class SpecialistsPageView(ListView):
 
     def get_queryset(self):
         return Barber.objects.select_related('user').prefetch_related('comments__client__user').all()
-
-
-
-
-# Страница с детальной информацией о барбере
-class BarberDetailView(DetailView):
-    template_name = 'booking_manager/barber_detail_view.html'
-    model = Barber
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        barber = self.get_object()
-        context["comments"] =  Comment.objects.filter(barber=barber).order_by('-created_at')[:5]
-        return context
 
 
 
@@ -116,21 +103,6 @@ class CommentDeleteView(LoginRequiredMixin, DeleteView):
             comments = Comment.objects.filter(client=current_client)
             return comments
         return Comment.objects.none()
-
-    def get_object(self, queryset=None):
-        comment = super().get_object(queryset)
-        return comment
-
-
-
-# Бронирования
-class BookingsListPage(ListView):
-    model = Booking
-    template_name = 'booking_manager/bookings.html'
-    context_object_name = 'bookings'
-
-    def get_queryset(self):
-        return Booking.objects.all_optimize().get_upcoming()
 
 
 
@@ -242,8 +214,8 @@ class BookingDetailPageView(LoginRequiredMixin, DetailView):
 
 
 
-# Редактирование формы бронирвоания
-class DetailBookingUpdateView(UpdateView, LoginRequiredMixin):
+# Редактирование существующего бронирвоания
+class DetailBookingUpdateView(LoginRequiredMixin, UpdateView):
     model = Booking
     fields = ['visit_time', 'booking_service']
     template_name_suffix = "_update_form"
@@ -283,30 +255,21 @@ class CommentCreateView(LoginRequiredMixin, CreateView):
             current_barber = form.cleaned_data["barber"]
             current_client = self.request.user.client
             current_booking = Booking.objects.filter(client=current_client, barber=current_barber).last()
-
+            if not current_booking:
+                form.add_error(
+                    'barber',
+                    'You have not booked an appointment with this specialist yet, so you cannot leave a review.',
+                )
+                return self.form_invalid(form)
             form.instance.client = current_client
             form.instance.booking = current_booking
-
             return super().form_valid(form)
         else:
-            form.add_error(None, "You do not have a client profile. You cannot leave a review for a specialist.")
+            form.add_error(
+                None,
+                'You do not have a client profile. You cannot leave a review for a specialist.',
+            )
             return self.form_invalid(form)
-
-
-
-
-# Для персонала: добавление услуги
-class BookingServiceFormCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
-    model = BookingService
-    form_class = BookingServiceForm
-    template_name = 'booking_manager/booking_service_form.html'
-    success_url = reverse_lazy("services")
-
-    def test_func(self):
-        return self.request.user.is_staff
-
-    def handle_no_permission(self):
-        return HttpResponseRedirect(reverse('home'))
 
 
 
@@ -346,16 +309,49 @@ class ClientProfilePageView(LoginRequiredMixin, UserPassesTestMixin, TemplateVie
 
 
 
+# Для персонала: добавление услуги
+class BookingServiceFormCreateView(PermissionRequiredMixin, CreateView):
+    permission_required = ["booking_manager.view_bookingservice", "booking_manager.add_bookingservice"]
+    model = BookingService
+    form_class = BookingServiceForm
+    template_name = 'booking_manager/booking_service_form.html'
+    success_url = reverse_lazy("services")
+
+    def handle_no_permission(self):
+        return HttpResponseRedirect(reverse('homepage'))
+
+
+
+
+# Для персонала:  Список всех бронирований
+class BookingsListPage(LoginRequiredMixin, ListView):
+    model = Booking
+    template_name = 'booking_manager/bookings.html'
+    context_object_name = 'bookings'
+
+    def get_queryset(self):
+        qs = Booking.objects.all_optimize().get_upcoming()
+        if self.request.user.has_perm("booking_manager.view_booking"):
+            return qs
+        elif hasattr(self.request.user, 'client'):
+            return qs.filter(client=self.request.user.client)
+        else:
+            return Booking.objects.none()
+
+
+
+
 
 # Для персонала: перемещение остатков товара между барбершопами
-class StockFormView(LoginRequiredMixin, UserPassesTestMixin, FormView):
+class StockFormView(PermissionRequiredMixin, FormView):
+    permission_required = [
+        "booking_manager.view_productstock",
+        "booking_manager.change_productstock",
+    ]
     model = ProductStock
     form_class = StockForm
     template_name = 'booking_manager/stock.html'
     success_url = reverse_lazy("stock_view")
-
-    def test_func(self):
-        return self.request.user.is_staff
 
     def handle_no_permission(self):
         return HttpResponseRedirect(reverse('homepage'))
@@ -377,13 +373,11 @@ class StockFormView(LoginRequiredMixin, UserPassesTestMixin, FormView):
 
 
 # Для персонала: список всех остатков
-class StockListsPageView(LoginRequiredMixin, UserPassesTestMixin, ListView):
+class StockListsPageView(PermissionRequiredMixin, ListView):
+    permission_required = ["booking_manager.view_productstock"]
     model = ProductStock
     template_name = 'booking_manager/stock_view.html'
     context_object_name = 'productstock'
-
-    def test_func(self):
-        return self.request.user.is_staff
 
     def handle_no_permission(self):
         return HttpResponseRedirect(reverse('homepage'))
@@ -394,11 +388,9 @@ class StockListsPageView(LoginRequiredMixin, UserPassesTestMixin, ListView):
 
 
 # Статистика для персонала
-class StockStatisticsPageView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
+class StockStatisticsPageView(PermissionRequiredMixin, TemplateView):
+    permission_required = ["booking_manager.view_booking"]
     template_name = 'booking_manager/statistics.html'
-
-    def test_func(self):
-        return self.request.user.is_staff
 
     def handle_no_permission(self):
         return HttpResponseRedirect(reverse('homepage'))

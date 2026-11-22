@@ -1,7 +1,7 @@
 from django.urls import path
 from booking_manager.api.v1.views import (hello_world, BarberViewList, BarberDetailView, ClientViewList, ClientDetailView,
                                           BookingViewList, BookingDetailView, BookingServiceViewList, BookingServiceDetailView,
-                                          ProductViewList, ProductDetailView, CommentViewList, CommentDetailView)
+                                          ProductViewList, ProductDetailView, CommentViewList, CommentDetailView, JWTLogoutView)
 
 urlpatterns = [
     path('v1/hello/', hello_world,  name = 'hello'),
@@ -19,6 +19,8 @@ urlpatterns = [
     path('v1/products/<int:pk>/', ProductDetailView.as_view(), name='products_detail'),
     path('v1/comments/', CommentViewList.as_view(), name='comments_list'),
     path('v1/comments/<int:pk>/', CommentDetailView.as_view(), name='comments_detail'),
+    path('api/token/logout/', JWTLogoutView.as_view(), name='token_logout'),
+
     # path('books/', BookingViewList.as_view(),  name = 'book_list'),
     # path('books/<int:pk>/', BookingDetailView.as_view(), name='book_detail'),
 ]

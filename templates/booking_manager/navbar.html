@@ -18,6 +18,17 @@
               <a class="nav-link fw-semibold text-warning-emphasis" href="{% url 'statistics' %}">Analytics</a>
           {% endif %}
       </div>
+        <div class="d-flex align-items-center ms-auto">
+            {% if request.user.is_authenticated %}
+            <span class="navbar-text me-3">Hello, {{ request.user.username }}!</span>
+            <form action="{% url 'logout' %}" method="post" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm">Log Out</button>
+            </form>
+            {% else %}
+            <a href="{% url 'login' %}" class="btn btn-outline-primary btn-sm">Log In</a>
+            {% endif %}
+        </div>
     </div>
   </div>
 </nav>
