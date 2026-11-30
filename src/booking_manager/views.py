@@ -27,6 +27,10 @@ from django.core.exceptions import PermissionDenied
 from django.views.generic.edit import DeleteView
 from django.views.generic import FormView
 from django.contrib.auth.mixins import PermissionRequiredMixin
+from django.core.paginator import Paginator
+from django.shortcuts import render
+
+
 
 
 
@@ -39,11 +43,15 @@ class HomePageView(TemplateView):
     template_name = 'booking_manager/home.html'
 
 
+
+
+
 # Услуги
 class BookingServicesListView(ListView):
     model = BookingService
     template_name = 'booking_manager/services.html'
     context_object_name = 'services'
+    paginate_by = 6
 
     def get_queryset(self):
         cache_key = 'active_booking_services_list'
@@ -64,7 +72,7 @@ class BookingServicesListView(ListView):
             average_bookings = BookingService.objects.annotate(this_bookings=Count('bookings')).aggregate(average=Avg('this_bookings'))[
                 'average'] or 0
             popular_services = list(BookingService.objects.annotate(all_bookings=Count('bookings')).filter(
-                all_bookings__gte=average_bookings, is_active=True).order_by('-all_bookings')[:5])
+                all_bookings__gte=average_bookings, is_active=True).order_by('-all_bookings')[:6])
             redis_cache.set(redis_key, popular_services, timeout=600)
 
         context['popular_services'] = popular_services
@@ -78,6 +86,7 @@ class SpecialistsPageView(ListView):
     model = Barber
     template_name = 'booking_manager/specialists.html'
     context_object_name = 'specialists'
+    paginate_by = 12
 
     def get_queryset(self):
         return Barber.objects.select_related('user').prefetch_related('comments__client__user').all()
@@ -254,11 +263,11 @@ class CommentCreateView(LoginRequiredMixin, CreateView):
         if hasattr(self.request.user, 'client'):
             current_barber = form.cleaned_data["barber"]
             current_client = self.request.user.client
-            current_booking = Booking.objects.filter(client=current_client, barber=current_barber).last()
+            current_booking = Booking.objects.filter(client=current_client, barber=current_barber, comment__isnull=True).last()
             if not current_booking:
                 form.add_error(
                     'barber',
-                    'You have not booked an appointment with this specialist yet, so you cannot leave a review.',
+                    'You have no unreviewed appointments with this specialist.',
                 )
                 return self.form_invalid(form)
             form.instance.client = current_client
@@ -309,6 +318,46 @@ class ClientProfilePageView(LoginRequiredMixin, UserPassesTestMixin, TemplateVie
 
 
 
+
+# список всех бронирований
+class BookingsListPage(LoginRequiredMixin, ListView):
+    model = Booking
+    template_name = 'booking_manager/bookings.html'
+    context_object_name = 'bookings'
+    paginate_by = 6
+
+
+    def get_queryset(self):
+        qs = Booking.objects.all_optimize().get_upcoming()
+        if self.request.user.has_perm("booking_manager.view_booking"):
+            return qs
+        elif hasattr(self.request.user, 'client'):
+            return qs.filter(client=self.request.user.client)
+        else:
+            return Booking.objects.none()
+
+
+
+
+
+# список всех комментариев
+class CommentListPage(ListView):
+    model = Comment
+    template_name = 'booking_manager/comments.html'
+    context_object_name = 'comments'
+    paginate_by = 6
+
+    def get_queryset(self):
+        return (
+            Comment.objects.filter(is_published=True)
+            .select_related('client__user', 'barber__user')
+            .order_by('-created_at')
+        )
+
+
+
+
+
 # Для персонала: добавление услуги
 class BookingServiceFormCreateView(PermissionRequiredMixin, CreateView):
     permission_required = ["booking_manager.view_bookingservice", "booking_manager.add_bookingservice"]
@@ -319,24 +368,6 @@ class BookingServiceFormCreateView(PermissionRequiredMixin, CreateView):
 
     def handle_no_permission(self):
         return HttpResponseRedirect(reverse('homepage'))
-
-
-
-
-# Для персонала:  Список всех бронирований
-class BookingsListPage(LoginRequiredMixin, ListView):
-    model = Booking
-    template_name = 'booking_manager/bookings.html'
-    context_object_name = 'bookings'
-
-    def get_queryset(self):
-        qs = Booking.objects.all_optimize().get_upcoming()
-        if self.request.user.has_perm("booking_manager.view_booking"):
-            return qs
-        elif hasattr(self.request.user, 'client'):
-            return qs.filter(client=self.request.user.client)
-        else:
-            return Booking.objects.none()
 
 
 
@@ -378,6 +409,7 @@ class StockListsPageView(PermissionRequiredMixin, ListView):
     model = ProductStock
     template_name = 'booking_manager/stock_view.html'
     context_object_name = 'productstock'
+    paginate_by = 12
 
     def handle_no_permission(self):
         return HttpResponseRedirect(reverse('homepage'))

@@ -14,6 +14,13 @@
         <li><strong>Date and time:</strong> <span class="text-primary">{{ booking.visit_time }}</span></li>
     </ul>
 
+    {% if booking.photo %}
+    <div class="my-4">
+        <p class="fw-bold fs-5 mb-2">Reference Photo:</p>
+        <img src="{{ booking.photo.url }}" alt="Reference photo" class="img-fluid rounded shadow-sm border" style="max-height: 350px; object-fit: cover;">
+    </div>
+    {% endif %}
+
     {% if booking.is_active %}
     <div class="my-4">
         <a href="{% url 'booking_edit' booking.id %}" class="btn btn-warning text-dark w-100 fw-medium py-2 text-uppercase shadow-sm">

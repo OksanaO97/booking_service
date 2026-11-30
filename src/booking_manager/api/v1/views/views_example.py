@@ -1,13 +1,13 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from booking_manager.models import Booking, BookingService, Product, Comment
-from .serializers import BarberSerializer, ClientSerializer, BookingSerializer, BookingServiceSerializer, ProductSerializer, CommentSerializer
+from booking_manager.api.v1.serializers import BarberSerializer, ClientSerializer, BookingSerializer, BookingServiceSerializer, ProductSerializer, CommentSerializer
 from rest_framework.views import APIView
 from account.models import Barber, Client
 from rest_framework import status
 from django.http import Http404
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
-from .permissions import CommentPermission
+from booking_manager.api.v1.permissions import CommentPermission
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 
 
@@ -116,7 +116,7 @@ class BookingViewList(ListCreateAPIView):
     serializer_class = BookingSerializer
 
     def get_queryset(self):
-        queryset = Booking.objects.all()
+        queryset = Booking.objects.all_optimize()
         client = self.request.query_params.get('client')
         barber = self.request.query_params.get('barber')
         is_active = self.request.query_params.get('is_active')
@@ -133,7 +133,7 @@ class BookingViewList(ListCreateAPIView):
 class BookingDetailView(RetrieveUpdateDestroyAPIView):
     # permission_classes = [IsAuthenticated]
     # authentication_classes = [BaseAuthentication]
-    queryset = Booking.objects.all()
+    queryset = Booking.objects.all_optimize()
     serializer_class = BookingSerializer
 
 

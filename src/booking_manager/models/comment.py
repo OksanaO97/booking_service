@@ -36,12 +36,21 @@ class Comment(BaseModel, RatingMixin):
         on_delete=models.CASCADE,
         verbose_name='бронирование мастера')
 
+    photo = models.ImageField(
+        upload_to='comments/%Y/%m/',
+        null=True,
+        blank=True,
+    )
+
+
+
 
     class Meta:
         db_table = 'comments'
         verbose_name = 'комментарий'
         verbose_name_plural = 'комментарии'
         ordering = ['-created_at', '-rating']
+
 
     def __str__(self):
         return self.text[:50] if self.text else f"Оценка: {self.rating}"

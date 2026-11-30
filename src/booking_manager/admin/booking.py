@@ -1,6 +1,6 @@
 from django.contrib import admin
 from ..models import Booking, ProductBooking
-
+from django.utils.html import format_html
 
 
 class ProductBookingInline(admin.TabularInline):
@@ -17,7 +17,7 @@ class ProductBookingInline(admin.TabularInline):
 
 @admin.register(Booking)
 class BookingAdmin(admin.ModelAdmin):
-    list_display = ["name", "visit_time", "is_active", "barber_name", "client_name", "booking_service_name", "booking_and_barber"]
+    list_display = ["name", "visit_time", "is_active", "barber_name", "client_name", "booking_service_name", "booking_and_barber", "display_photo"]
     list_display_links = ("name", "visit_time")
     list_editable = ("is_active",)
     readonly_fields = ('created_at', 'total_products_cost')
@@ -56,3 +56,11 @@ class BookingAdmin(admin.ModelAdmin):
             barber_name = obj.barber.user.first_name
             return f'{barber_name}, {obj.name}'
         return None
+
+    @admin.display(empty_value='no photo')
+    def display_photo(self, obj):
+        if obj.photo:
+            return format_html(
+                '<img src="{}" style="max-height: 60px; border-radius: 4px;" />',
+                obj.photo.url,
+            )

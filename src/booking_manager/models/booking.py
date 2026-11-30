@@ -12,11 +12,13 @@ class Booking(BaseModel):
         unique=True,
         validators=[NameValidator()]
     )
+
     is_active = models.BooleanField(
         verbose_name='активна',
         default=True,
         blank=True
     )
+
     visit_time = models.DateTimeField(
         verbose_name='время записи',
         null=True,
@@ -33,10 +35,23 @@ class Booking(BaseModel):
         null=True,
     )
 
+    photo = models.ImageField(
+        upload_to='booking_photos/%Y/%m/',
+        null=True,
+        blank=True,
+    )
+
     description = models.CharField(
         max_length=100,
         verbose_name='описание',
         blank=True
+    )
+
+    attachment_file = models.FileField(
+        upload_to='booking_attachments/%Y/%m/',
+        null=True,
+        blank=True,
+        verbose_name='вложенный файл',
     )
 
     barber = models.ForeignKey(to='account.Barber', related_name='bookings', on_delete=models.SET_NULL, null=True, blank=True, verbose_name='барбер' )

@@ -1,4 +1,4 @@
-from ..models import Booking, ProductBooking, Product, ProductBooking
+from ..models import Booking, ProductBooking
 from django import forms
 from django.utils import timezone
 from django.core.exceptions import ValidationError
@@ -17,14 +17,24 @@ class BookingForm(forms.ModelForm):
 
     class Meta:
         model = Booking
-        fields = ["name", "visit_time", "booking_service", "barber"]
+        fields = ["name", "visit_time", "booking_service", "barber", "photo"]
 
         labels = {
             "name": "Booking Title",
             "booking_service": "Service",
             "barber": "Barber",
+            "photo": "Reference"
         }
 
+
+    def clean_photo(self):
+        photo = self.cleaned_data.get('photo')
+        if photo:
+            max_size = 5 * 1024 * 1024
+            if photo.size > max_size:
+                raise ValidationError("Size of photo cannot be more than 5 MB")
+
+        return photo
 
 
     def clean(self):
@@ -76,4 +86,6 @@ class ProductBookingForm(forms.ModelForm):
 
 
         return cleaned_data
+
+
 
