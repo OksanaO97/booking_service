@@ -7,6 +7,8 @@ from django.utils import timezone
 from rest_framework import serializers
 from .product_booking import ProductBookingSerializer
 from django.core.files.base import ContentFile
+from rest_framework.exceptions import ValidationError
+from booking_manager.validators import BookingNameValidatorMixin
 
 
 
@@ -63,8 +65,8 @@ class Base64FileField(serializers.FileField):
         return ContentFile(decoded_file, name=file_name)
 
 
-# сериализатор для модели Booking
-class BookingSerializer(serializers.ModelSerializer):
+# сериализатор для деталей бронирования retrieve
+class BookingDetailSerializer(serializers.ModelSerializer):
     attachment_file = Base64FileField(required=False, allow_null=True)
     products = ProductBookingSerializer(source='productbooking_set', many=True, read_only=True)
     barber_name = serializers.CharField(source='barber.user.first_name', read_only=True)
@@ -90,9 +92,73 @@ class BookingSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'client']
 
     def validate_visit_time(self, value):
         if value and value < timezone.now():
             raise serializers.ValidationError('Время бронирования не может быть в прошлом')
         return value
+
+
+
+
+
+# сериализатор для списка бронирований list
+class BookingListSerializer(serializers.ModelSerializer):
+    barber_name = serializers.CharField(source='barber.user.first_name', read_only=True)
+    client_name = serializers.CharField(source='client.user.first_name', read_only=True)
+    service_name = serializers.CharField(source='booking_service.name', read_only=True)
+    class Meta:
+        model = Booking
+        fields = [
+            'id',
+            'name',
+            'is_active',
+            'visit_time',
+            'barber_name',
+            'client_name',
+            'service_name',
+        ]
+        read_only_fields = ['id',]
+
+
+
+
+
+# сериализатор для создания бронирования create
+class BookingCreateSerializer(BookingNameValidatorMixin, serializers.ModelSerializer):
+    class Meta:
+        model = Booking
+        fields = [
+            'name',
+            'is_active',
+            'description',
+            'visit_time',
+            'barber',
+            'booking_service'
+        ]
+
+    def validate_visit_time(self, value):
+        if value and value < timezone.now():
+            raise serializers.ValidationError('Время бронирования не может быть в прошлом')
+        return value
+
+
+
+# сериализатор для изменения бронирования update, partial_update
+class BookingUpdateSerializer(BookingNameValidatorMixin, serializers.ModelSerializer):
+    class Meta:
+        model = Booking
+        fields = [
+            'name',
+            'is_active',
+            'visit_time',
+            'description',
+        ]
+
+    def validate_visit_time(self, value):
+        if value and value < timezone.now():
+            raise serializers.ValidationError('Время бронирования не может быть в прошлом')
+        return value
+
+

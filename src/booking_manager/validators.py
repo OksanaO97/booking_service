@@ -17,3 +17,9 @@ class NameValidator:
         return isinstance(other, NameValidator) and self.message == other.message
 
 
+
+class BookingNameValidatorMixin:
+    def validate_name(self, value):
+        if not value.isalnum():
+            raise ValidationError('value is not digit or alpha')
+        return value

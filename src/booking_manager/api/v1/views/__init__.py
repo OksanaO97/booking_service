@@ -1,5 +1,5 @@
 from .barber import BarberDetailView, BarberViewList
-from .booking import BookingDetailView, BookingViewList
+# from .booking import BookingDetailView, BookingViewList
 from .booking_service import (
     BookingServiceDetailView,
     BookingServiceViewList,
@@ -11,8 +11,8 @@ from .product import ProductDetailView, ProductViewList
 __all__ = [
     'BarberViewList',
     'BarberDetailView',
-    'BookingViewList',
-    'BookingDetailView',
+    # 'BookingViewList',
+    # 'BookingDetailView',
     'BookingServiceViewList',
     'BookingServiceDetailView',
     'ClientViewList',
