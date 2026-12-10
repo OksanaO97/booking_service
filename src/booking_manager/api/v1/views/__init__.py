@@ -7,6 +7,7 @@ from .booking_service import (
 from .client import ClientDetailView, ClientViewList
 from .comment import CommentDetailView, CommentViewList
 from .product import ProductDetailView, ProductViewList
+from .periodic_task import PeriodicTaskViewSet
 
 __all__ = [
     'BarberViewList',
@@ -21,4 +22,5 @@ __all__ = [
     'CommentDetailView',
     'ProductViewList',
     'ProductDetailView',
+    'PeriodicTaskViewSet'
 ]

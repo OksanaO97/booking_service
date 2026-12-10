@@ -14,11 +14,13 @@ from .v1.views import (
       CommentViewList,
       ProductDetailView,
       ProductViewList,
+      PeriodicTaskViewSet,
   )
 
 
 router = routers.DefaultRouter()
 router.register(r'bookings', BookingViewSet, basename='bookings')
+router.register(r'periodic-tasks', PeriodicTaskViewSet, basename='periodic-tasks')
 
 urlpatterns = [
     path('v1/barbers/', BarberViewList.as_view(), name='barbers_list'),

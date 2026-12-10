@@ -22,7 +22,7 @@ class BookingViewSet(viewsets.ModelViewSet):
     queryset = Booking.objects.all_optimize()
     serializer_class = BookingDetailSerializer
     filterset_class = BookingFilter
-    # filtering
+    # filtering (?ordering= , ?search=)
     search_fields = ['name', 'description']
     ordering_fields = ['created_at', 'visit_time']
 

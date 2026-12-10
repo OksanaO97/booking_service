@@ -15,4 +15,9 @@ Markdown==3.11.3
 drf-spectacular==0.30.0
 djangorestframework_simplejwt==5.5.1
 pillow==13.0.0
+celery==5.7.0
+django_celery_results==2.6.0
+packaging==26.4
+flower==2.2.0
+django_celery_results==2.6.0
 

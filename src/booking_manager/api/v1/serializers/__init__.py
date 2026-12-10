@@ -9,6 +9,7 @@ from .product_booking import ProductBookingSerializer
 from .booking import BookingCreateSerializer
 from .booking import BookingUpdateSerializer
 from .booking import BookingListSerializer
+from .periodic_task import PeriodicTaskSerializer
 
 __all__ = [
     'BarberSerializer',
@@ -21,5 +22,6 @@ __all__ = [
     'BarbershopSerializer',
     'BookingCreateSerializer',
     'BookingUpdateSerializer',
-    'BookingListSerializer'
+    'BookingListSerializer',
+    'PeriodicTaskSerializer',
 ]

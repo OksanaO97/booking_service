@@ -29,7 +29,10 @@ from django.views.generic import FormView
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.paginator import Paginator
 from django.shortcuts import render
-
+from booking_manager.tasks import add
+from booking_manager.tasks import mul
+from booking_manager.tasks import send_confirm
+from django.db import transaction
 
 
 
@@ -121,7 +124,9 @@ class BookingCreateView(LoginRequiredMixin, CreateView):
     model = Booking
     form_class = BookingForm
     template_name = 'booking_manager/new_booking.html'
-    success_url = reverse_lazy("bookings")
+
+    def get_success_url(self):
+        return reverse('booking_success', kwargs={'booking_id': self.object.id})
 
     def form_valid(self, form):
         if hasattr(self.request.user, 'client'):
@@ -134,6 +139,8 @@ class BookingCreateView(LoginRequiredMixin, CreateView):
                     barber=form.cleaned_data['barber'],
                 )
                 self.object = booking
+                booking_id = booking.id
+                transaction.on_commit(lambda: send_confirm.delay(booking_id))
                 return HttpResponseRedirect(self.get_success_url())
             except ValidationError as e:
                 form.add_error(None, e)
@@ -146,6 +153,21 @@ class BookingCreateView(LoginRequiredMixin, CreateView):
 
 
 
+# Страничка об успешном бронировании
+class BookingSuccessView(LoginRequiredMixin, DetailView):
+    model = Booking
+    template_name = 'booking_manager/booking_success.html'
+    context_object_name = 'booking'
+    pk_url_kwarg = 'booking_id'
+
+    def get_queryset(self):
+        return Booking.objects.select_related(
+            'booking_service', 'barber__user', 'client__user'
+        ).filter(client__user=self.request.user)
+
+
+
+
 # Страница с детальной информацией о барбере
 class BarberDetailView(DetailView):
     template_name = 'booking_manager/barber_detail_view.html'
@@ -153,6 +175,7 @@ class BarberDetailView(DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        add.delay(5, 20)
         barber = self.get_object()
         context["comments"] =  Comment.objects.filter(barber=barber).order_by('-created_at')[:5]
         return context

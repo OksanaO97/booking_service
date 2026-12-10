@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 from .env import env, BASE_DIR
 from datetime import timedelta
+from celery.schedules import crontab
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -48,6 +49,8 @@ INSTALLED_APPS = [
     'drf_spectacular',
     'django_filters',
     'rest_framework.authtoken',
+    'django_celery_results',
+    'django_celery_beat',
     # custom application
     'booking_manager.api',
     'booking_manager',
@@ -68,7 +71,6 @@ MIDDLEWARE = [
     'debug_toolbar.middleware.DebugToolbarMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'core.middleware.HaySimpleMiddleware'
 ]
 
 # CACHE
@@ -275,4 +277,40 @@ SIMPLE_JWT = {
     "VERIFYING_KEY": "",
     "AUTH_HEADER_TYPES": ("Bearer",),
     "AUTH_HEADER_NAME": "HTTP_AUTHORIZATION",
+}
+
+
+TASKS = {"default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}}
+
+# Celery
+REDIS_HOST = "127.0.0.1"
+CELERY_BROKER_URL = f"redis://{REDIS_HOST}:6379/0"
+CELERY_RESULT_BACKEND = "django-db"
+
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 3600}
+CELERY_ACCEPT_CONTENT = ["application/json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_TIME_LIMIT = 1800
+
+
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+
+CELERY_TIMEZONE = 'Europe/Minsk'
+CELERY_BEAT_SCHEDULE = {
+    "every-220-seconds": {
+        "task": "booking_manager.tasks.check_bookings",
+        "schedule": 220.0,
+    },
+    "evening-task": {
+        "task": "booking_manager.tasks.booking_report",
+        "schedule": crontab(minute=0, hour="19-21"),
+    },
+    "hourly-reminders": {
+        "task": "booking_manager.tasks.send_reminders",
+        "schedule": crontab(minute=0),
+    },
+
 }
