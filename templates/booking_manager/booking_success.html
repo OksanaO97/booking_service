@@ -1,0 +1,56 @@
+{% extends "booking_manager/base.html" %}
+{% block content %}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-6">
+            <div class="card shadow border-0 rounded-4">
+                <div class="card-body p-4 p-md-5 text-center">
+                    
+
+                    <div class="d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 text-success rounded-circle mb-3" style="width: 72px; height: 72px; font-size: 2rem;">
+                        ✓
+                    </div>
+
+                    <h2 class="fw-bold mb-2">You're Booked!</h2>
+                    <p class="text-muted mb-4">
+                        Your appointment has been successfully created. 
+                        {% if booking.client.user.email %}
+                            We've sent a confirmation email to <strong>{{ booking.client.user.email }}</strong>.
+                        {% endif %}
+                    </p>
+
+
+                    <div class="bg-light rounded-3 p-3 p-md-4 text-start mb-4">
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Booking ID:</span>
+                            <span class="fw-semibold">#{{ booking.id }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Barber:</span>
+                            <span class="fw-semibold">
+                                {{ booking.barber.user.get_full_name|default:booking.barber.user.first_name}}
+                            </span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Service:</span>
+                            <span class="fw-semibold">{{ booking.booking_service }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2">
+                            <span class="text-muted">Date & Time:</span>
+                            <span class="fw-semibold">{{ booking.visit_time|date:"d M Y, H:i" }}</span>
+                        </div>
+                    </div>
+
+
+                    <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
+                        <a href="{% url 'homepage' %}" class="btn btn-dark px-4">Back to Home</a>
+                        <a href="{% url 'client_profile' %}" class="btn btn-outline-secondary px-4">My Bookings</a>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
