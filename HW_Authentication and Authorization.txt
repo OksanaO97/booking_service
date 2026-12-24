@@ -1,0 +1,145 @@
+Задание 1. Создать несколько пользователей через админ панель Django и дать разрешения на просмотр и изменения различных моделей
+
+Всем из 3 Создала 3 новых пользователей в админке, поставила галочку is_staff
+Пермиссии добавляла через профиль клиента в админке
+
+Пользователь 1:
+test1@user1.com
+Смена пароля для входа:
+user_1 = User.objects.get(email='test1@user1.com')
+user_1.set_password('user1')
+user_1.save()
+Пермиссии:
+add_booking,
+change_booking,
+view_booking
+
+Пользователь 2:
+test2@user2.com
+Смена пароля для входа:
+user_2 = User.objects.get(email='test2@user2.com')
+user_2.set_password('user2')
+user_2.save()
+Пермиссии:
+change_bookingservice,
+view_bookingservice,
+change_product,
+view_product
+
+Пользователь 3:
+test3@user3.com
+Смена пароля для входа:
+user_3 = User.objects.get(email='test3@user3.com')
+user_3.set_password('user3')
+user_3.save()
+Пермиссии:
+view_barbershop,
+view_promotion
+
+
+Задание 2. Создайте 2 группы  через Django shell и дать несколько пермиссий каждой группе. После назначьте пользователю эти две группы.
+1) Создаем группу и делаем ее распаковку
+group_1,_ = Group.objects.get_or_create(name='Booking Managers')
+
+2) Находим пермиссии
+perm1 = Permission.objects.get(codename='change_booking')
+perm2 = Permission.objects.get(codename='view_booking')
+
+3) Добавляем пермиссии в группу
+group_1.permissions.add(perm1, perm2)
+
+4) Берем любого пользователя
+our_user = User.objects.get(id = 233)
+
+5) Меняем ему пароль и ставим галочку персонала
+our_user.set_password('user4')
+our_user.is_staff=True
+our_user.save()
+
+6) Добавляем пользователю первую группу со всеми пермиссиями
+our_user.groups.add(group_1)
+
+Можно проверить
+7) our_user.groups.all()
+
+8) Создаем вторую группу
+group_2,_ = Group.objects.get_or_create(name='Barbershop Managers')
+
+9) Находим нужные пермиссии и добавляем их в группу
+perm3 = Permission.objects.get(codename='change_bookingservice')
+perm4 = Permission.objects.get(codename='view_bookingservice')
+group_2.permissions.add(perm3, perm4)
+
+10) Добавляем нашему пользователю вторую группу
+our_user.groups.add(group_2)
+
+11) Проверяем у пользователя группы и пермиссии
+our_user.groups.all()
+our_user.get_all_permissions()
+
+Задание 3. Создать одного пользователя через Django shell, наделить его правами staff и active,
+а также дать доступ к добавлению и просмотру всех бронирований и комментариев.
+1) Создаем пользователя
+test_4 = User.objects.create_user(email='test4@user4.com', password='user4', username='Test_4', phone='+375 (29) 718-20-11', first_name='Иван', last_name='Тестов')
+2) Наделяем его правами staff и active
+test_4.is_staff=True
+test_4.is_active=True
+test_4.save()
+3) Находим нужные пермиссии:
+perm5 = Permission.objects.get(codename='add_booking')
+perm6 = Permission.objects.get(codename='view_booking')
+perm7 = Permission.objects.get(codename='add_comment')
+perm8 = Permission.objects.get(codename='view_comment')
+4) Добавляем пермиссии напрямую юзеру
+test_4.user_permissions.add(perm5, perm6, perm7, perm8)
+test_4.user_permissions.all()
+
+Задание 4. Через login_required дать доступ к некотором вьюшкам, только для аутентифицированных пользователей,
+а также через проверить права для просмотра данных сайта через permission_requiered.
+Сделала во вьюшках
+
+Задание 5. В DRF настроить базовую аутентифицикацию через токены. Получить токен разными способами и просмотреть данные.
+
+После того, как добавила все настройки в settings, сделала миграцию, полую токены разными способами:
+1) Через админку. В разделе токены добавляю токен какому-то пользователю
+alan@alan.com
+c59cb619cb1de9a61668b57ba302aee0ddb3c9a5
+
+2) В шеле:
+from rest_framework.authtoken.models import Token
+from account.models import User
+user = User.objects.get(id=280)
+token, _ = Token.objects.get_or_create(user=user)
+
+3) В Свагере:
+в разделе api-token-auth вставила json с email и паролем нашего пользователя и получили токен
+{
+  "token": "0278195bcb9129b82c11730035bf0434f21fbb58"
+}
+
+4) в Постман:
+прописываем адрес: http://127.0.0.1:8000/api-token-auth/
+вставляем данные: {
+    "username": "test1@user1.com",
+    "password": "user1"
+}
+получаем токен: "0278195bcb9129b82c11730035bf0434f21fbb58"
+
+Посмотрела всю инфу по этим токенам через постман, свагер и через curl
+curl -H "Authorization: Token 0278195bcb9129b82c11730035bf0434f21fbb58" http://127.0.0.1:8000/booking_manager/api/v1/bookings/
+
+
+Задание 6: Добавить аутентификацию через JWT токены. Реализовать вьюшки по созданию и верификации токенов.
+Реализовала в настройках и урлах
+Проверила в свагере и постмане
+Получились такие токены:
+{
+  "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5NTM1OTI3NCwiaWF0IjoxNzk1MjcyODc0LCJqdGkiOiI0NzQzNGQ3ODAzMTU0ZGNkYmZhNDY1ZGQ3YzVkZWEyMCIsInVzZXJfaWQiOiIzMTkifQ.jTtx7k_5N7p988RhVtOethGRxZoDRFTh_Fn0lB_qlQk",
+  "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk1MjczMTc0LCJpYXQiOjE3OTUyNzI4NzQsImp0aSI6IjE3ZWFhZmY3ZGUyMzQxZmI4MmU4MDRiZTE1YThkNDZmIiwidXNlcl9pZCI6IjMxOSJ9.fajn4mefK7IM-882_wBu4gL7bOCY55De7HbCjvT07WU"
+}
+
+
+Задание 7: **Реализовать сохранение и использование Black List токенов в Redis
+Для этого пункта создала отдельную папку api в account со всеми необходимыми файлами, чтобы разделить логику входа
+Реализовала проверку в файле permission.py, есть ли данный токен в рэдис. Реализовала класс class JWTLogoutView во вьюшке, чтобы
+при выходе пользователя из системы токен на оставшиеся время записывался в Black List, добавила настройки и урлы и проверила все через свагер и рэдис
