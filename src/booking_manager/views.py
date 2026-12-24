@@ -31,8 +31,11 @@ from django.core.paginator import Paginator
 from django.shortcuts import render
 from booking_manager.tasks import add
 from booking_manager.tasks import mul
-from booking_manager.tasks import send_confirm
+from booking_manager.tasks import send_confirm, booking_report
 from django.db import transaction
+from django.core.mail import send_mail
+from django.views import View
+from django.http import JsonResponse
 
 
 
@@ -486,6 +489,24 @@ class RulesPageView(TemplateView):
 
 
 
+# Вывод статистики бронирований
+class BookingReportView(LoginRequiredMixin, UserPassesTestMixin, View):
+    def test_func(self):
+        return self.request.user.is_staff
+
+    def post(self, request, *args, **kwargs):
+        try:
+            report_text = booking_report()
+            send_mail(
+                subject='Daily Bookings Report',
+                message=report_text,
+                from_email='noreply@barbershop.com',
+                recipient_list=[request.user.email],
+            )
+        except Exception as exc:
+            return JsonResponse({'status': 'error', 'detail': str(exc)}, status=500)
+
+        return JsonResponse({'status': 'ok', 'report': report_text}, status=200)
 
 
 

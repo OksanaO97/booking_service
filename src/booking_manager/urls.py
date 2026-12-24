@@ -3,7 +3,7 @@ from django.urls import path, include
 from .views import (BookingServicesListView, HomePageView, SpecialistsPageView, BookingsListPage, BookingCreateView, BookingDetailPageView, CommentCreateView,
                     StockFormView, BookingServiceFormCreateView, StockListsPageView, ClientProfilePageView, StockStatisticsPageView,
                     AboutPageView, ContactsPageView, RulesPageView, BarberDetailView,
-                    DetailBookingUpdateView, CommentDeleteView, CommentListPage, BookingSuccessView)
+                    DetailBookingUpdateView, CommentDeleteView, CommentListPage, BookingSuccessView, BookingReportView)
 
 
 urlpatterns = [
@@ -30,6 +30,7 @@ urlpatterns = [
     path('login/', LoginView.as_view(template_name='booking_manager/login.html'), name='login'),
     path('logout/', LogoutView.as_view(), name='logout'),
     path('bookings/<int:booking_id>/success/', BookingSuccessView.as_view(), name='booking_success'),
+    path('bookingreport/', BookingReportView.as_view(), name='booking_report'),
 
 ]
 

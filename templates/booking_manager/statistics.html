@@ -10,7 +10,6 @@
 
     <div class="row row-cols-1 row-cols-md-3 g-4">
 
-
         <div class="col">
             <div class="card h-100 shadow-sm border border-light-subtle">
                 <div class="card-body text-center bg-white rounded-3 p-4">
@@ -21,7 +20,6 @@
             </div>
         </div>
 
-
         <div class="col">
             <div class="card h-100 shadow-sm border border-light-subtle">
                 <div class="card-body text-center bg-white rounded-3 p-4">
@@ -31,7 +29,6 @@
                 </div>
             </div>
         </div>
-
 
         <div class="col">
             <div class="card h-100 shadow-sm border border-light-subtle">
@@ -45,11 +42,53 @@
 
     </div>
 
-    <div class="text-center mt-5">
+    <div class="text-center mt-5 d-flex justify-content-center gap-3 flex-wrap">
+        {% if user.is_staff %}
+            <button id="send-report-btn" type="button" class="btn btn-dark btn-sm px-4 py-2 text-uppercase fw-medium">
+                Send Daily Report to Email
+            </button>
+        {% endif %}
         <a href="{% url 'homepage' %}" class="btn btn-outline-dark btn-sm px-4 py-2 text-uppercase fw-medium">
             Return to Dashboard
         </a>
     </div>
 
+    {% if user.is_staff %}
+        <div id="report-alert" class="mt-4 mx-auto" style="max-width: 600px;"></div>
+
+        <script>
+            document.getElementById('send-report-btn').addEventListener('click', async function () {
+                const btn = this;
+                const alertBox = document.getElementById('report-alert');
+                btn.disabled = true;
+                btn.textContent = 'Sending...';
+                alertBox.innerHTML = '';
+
+                try {
+                    const response = await fetch("{% url 'booking_report' %}", {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': '{{ csrf_token }}',
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        alertBox.innerHTML = `<div class="alert alert-success text-center small mb-0">${data.report}</div>`;
+                    } else {
+                        alertBox.innerHTML = `<div class="alert alert-danger text-center small mb-0">Error: ${data.detail}</div>`;
+                    }
+                } catch (err) {
+                    alertBox.innerHTML = `<div class="alert alert-danger text-center small mb-0">Network error while sending report.</div>`;
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Send Daily Report to Email';
+                }
+            });
+        </script>
+    {% endif %}
+
 </div>
 {% endblock %}
+

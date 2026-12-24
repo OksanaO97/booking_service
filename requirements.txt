@@ -20,4 +20,5 @@ django_celery_results==2.6.0
 packaging==26.4
 flower==2.2.0
 django_celery_results==2.6.0
+model-bakery==1.25.1
 

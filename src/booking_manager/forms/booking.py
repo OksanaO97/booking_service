@@ -86,6 +86,3 @@ class ProductBookingForm(forms.ModelForm):
 
 
         return cleaned_data
-
-
-
